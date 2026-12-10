@@ -1,0 +1,135 @@
+/* channel-email — an email preview: subject and preheader, then a 600px column on a plain background */
+.channel-email {
+  padding: 32px 16px 64px;
+  background-color: var(--za-cream);
+  color: var(--za-ink);
+  font-family: var(--za-font);
+}
+
+.channel-email .channel-email-inbox,
+.channel-email .channel-email-body {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.channel-email .channel-email-inbox {
+  padding: 0 4px 16px;
+}
+
+.channel-email .channel-email-subject {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.channel-email .channel-email-preheader {
+  margin: 0;
+  color: var(--za-graphite);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.channel-email .channel-email-body {
+  overflow: hidden;
+  border: 1px solid var(--za-hairline);
+  border-radius: 8px;
+  background-color: var(--za-white);
+}
+
+.channel-email .channel-email-section + .channel-email-section {
+  border-top: 1px solid var(--za-hairline);
+}
+
+.channel-email .channel-email-section :is(picture, img) {
+  display: block;
+  width: 100%;
+}
+
+.channel-email .channel-email-section img {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.channel-email .channel-email-copy {
+  padding: 32px 40px;
+}
+
+.channel-email .channel-email-copy h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  line-height: 1.15;
+}
+
+.channel-email .channel-email-copy h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.channel-email .channel-email-copy p {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.channel-email .channel-email-copy .channel-email-subtitle {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.channel-email .channel-email-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 0;
+}
+
+.channel-email .channel-email-stats {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.channel-email .channel-email-stats li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.channel-email .channel-email-stats strong {
+  color: var(--za-matcha);
+  font-size: 32px;
+  font-weight: 500;
+}
+
+/* the home page's banner: a forest band, light type */
+.channel-email .channel-email-hp-cta-banner {
+  background-color: var(--za-forest);
+  text-align: center;
+}
+
+.channel-email .channel-email-hp-cta-banner h2 {
+  color: var(--za-cream);
+}
+
+.channel-email .channel-email-hp-cta-banner .channel-email-ctas {
+  justify-content: center;
+}
+
+.channel-email .channel-email-hp-cta-banner a.button.secondary {
+  color: var(--za-white);
+}
+
+.channel-email .channel-email-hp-cta-banner a.button.secondary::before {
+  border-color: rgb(255 255 255 / 32%);
+}
+
+@media (width < 600px) {
+  .channel-email .channel-email-copy {
+    padding: 24px 20px;
+  }
+}

@@ -1,0 +1,126 @@
+/* channel-app — an app screen preview: the record drawn in a phone-width frame */
+.channel-app {
+  padding: 32px 16px 64px;
+  background-color: var(--za-cream);
+  color: var(--za-ink);
+  font-family: var(--za-font);
+}
+
+.channel-app .channel-app-phone {
+  max-width: 390px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 10px solid var(--za-ink);
+  border-radius: 48px;
+  background-color: var(--za-white);
+}
+
+.channel-app .channel-app-status {
+  padding: 14px 28px 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.channel-app .channel-app-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 16px 32px;
+}
+
+.channel-app .channel-app-section {
+  overflow: hidden;
+  padding: 20px;
+  border-radius: var(--za-radius);
+  background-color: var(--za-cream);
+}
+
+.channel-app .channel-app-media {
+  margin: -20px -20px 20px;
+}
+
+.channel-app .channel-app-media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.channel-app .channel-app-section h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.channel-app .channel-app-section h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.channel-app .channel-app-section p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.channel-app .channel-app-section .channel-app-subtitle {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.channel-app .channel-app-ctas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.channel-app .channel-app-ctas a.button {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.channel-app .channel-app-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.channel-app .channel-app-stats li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 16px;
+  background-color: var(--za-white);
+  text-align: center;
+}
+
+.channel-app .channel-app-stats strong {
+  color: var(--za-matcha);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.channel-app .channel-app-stats span {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* the home page's stats: figures on the forest band */
+.channel-app .channel-app-hp-stats {
+  background-color: var(--za-forest);
+}
+
+.channel-app .channel-app-hp-stats .channel-app-stats li {
+  background-color: rgb(255 255 255 / 8%);
+  color: var(--za-white);
+}
+
+.channel-app .channel-app-hp-stats .channel-app-stats strong {
+  color: var(--za-lime);
+}
