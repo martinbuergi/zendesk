@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Media Library</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    iframe { display: block; border: 0; width: 100%; height: 100vh; }
+  </style>
+</head>
+<body>
+  <iframe id="ml" title="Media Library"
+    src="https://ml-asset-metadata--da-nx--martinbuergi.aem.live/nx/public/plugins/media-library/media-library.html?mode=app"></iframe>
+  <script>
+    // Full-page DA app that hosts the forked Media Library (with asset metadata).
+    // Open it at https://da.live/app/martinbuergi/zendesk/tools/media-library
+    // It relays the DA SDK handshake from da.live to the embedded page.
+    const frame = document.getElementById('ml');
+    let hostPort;
+    let latest;
+    let frameLoaded = false;
+
+    function connect() {
+      if (!latest || !frameLoaded) return;
+      const channel = new MessageChannel();
+      channel.port1.onmessage = (e) => hostPort && hostPort.postMessage(e.data);
+      if (hostPort) hostPort.onmessage = (e) => channel.port1.postMessage(e.data);
+      frame.contentWindow.postMessage(latest, '*', [channel.port2]);
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.source === frame.contentWindow || !e.data) return;
+      if (e.data.ready && e.ports && e.ports.length && !hostPort) {
+        [hostPort] = e.ports;
+        latest = { ready: true, context: e.data.context, token: e.data.token };
+        connect();
+      } else if (hostPort && e.data.token) {
+        latest = { ...latest, token: e.data.token };
+        frame.contentWindow.postMessage({ token: e.data.token }, '*');
+      }
+    });
+
+    frame.addEventListener('load', () => {
+      frameLoaded = true;
+      connect();
+    });
+  </script>
+</body>
+</html>
