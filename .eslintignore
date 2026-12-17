@@ -2,3 +2,5 @@ helix-importer-ui
 *.min.js
 # stardust tooling, captured third-party tags and prototypes: not served code
 stardust/
+# Assets DAM, vendored from media-library-extension (linted there)
+tools/dam/
