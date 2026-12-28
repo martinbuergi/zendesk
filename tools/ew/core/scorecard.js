@@ -36,6 +36,7 @@ export async function scorecard(client, runs, prices, { days = 0, now = Date.now
     const cost = costs.reduce((a, b) => a + b, 0);
     return {
       name,
+      unsure: rs.some(isChat),
       runs: rs.length,
       pages: rs.reduce((n, r) => n + r.pages.length, 0),
       decided,
@@ -54,6 +55,7 @@ export async function scorecard(client, runs, prices, { days = 0, now = Date.now
 
 /** Plain advice from the numbers; small samples get none. */
 export function advice(g) {
+  if (g.unsure) return 'Not judged: the editor does not say who made the changes';
   if (g.decided < 3) return 'Too few decisions to judge';
   if (g.accepted < 60) return 'Rework the skill: many runs were undone';
   if (g.edited !== null && g.edited > 50) return 'Accepted, but people rewrite much of it';
