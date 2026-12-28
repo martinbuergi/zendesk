@@ -126,9 +126,15 @@ export class LiveClient {
   async unpublish(path) { await this.call(this.aem('live', webPath(path)), { method: 'DELETE' }, true); }
 
   async log(since) {
-    const resp = await this.call(`${this.aem('log')}?since=${since || '24h'}`);
-    const { entries = [] } = await resp.json();
-    return readLog(entries);
+    // Long logs come in batches; `links.next` leads to the following one.
+    const all = [];
+    let url = `${this.aem('log')}?since=${since || '24h'}`;
+    for (let i = 0; url && i < 50; i += 1) {
+      const { entries = [], links } = await (await this.call(url)).json();
+      all.push(...entries);
+      url = links?.next?.startsWith(`${HLX}/log/`) && links.next !== url ? links.next : null;
+    }
+    return readLog(all.sort((a, b) => a.timestamp - b.timestamp));
   }
 
   async snapshots() {
