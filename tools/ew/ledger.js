@@ -1,5 +1,5 @@
 import { app, h, live, table, badge, button, busy, dialog, toast, when, plural, empty, stat, pageLink, webPath } from './ui/ui.js';
-import { listRuns, planUndo, undoRun, decide, beforeHtml, recordTurn } from './core/ledger.js';
+import { listRuns, planUndo, undoRun, decide, beforeHtml, recordTurn, isChat } from './core/ledger.js';
 import { loadSite } from './core/page.js';
 
 const TONE = { done: 'info', running: 'warn', undone: '', 'partly undone': 'warn' };
@@ -61,7 +61,7 @@ app({
         ['done', 'partly undone'].includes(open.status) && button('Undo run…', busy(() => undo(ctx, open, refresh)), 'danger')),
       h('p', { class: 'dim' }, [open.user, open.skill && `skill ${open.skill}`, open.model, when(open.startedAt)].filter(Boolean).join(' · ')),
       open.prompt && h('p', null, `“${open.prompt}”`),
-      open.source === 'chat' && h('p', { class: 'dim small' }, 'Recorded by comparing pages before and after the chat turn. The editor does not share the prompt or model, and changes by people in the same minutes are included.'),
+      isChat(open) && h('p', { class: 'dim small' }, 'Found by comparing pages before and after a chat turn. The editor does not say who made a change, so edits by people in the same minutes are included.'),
       open.undo && h('ul', { class: 'plain' }, open.undo.results.map((r) => h('li', null, `${webPath(r.path)}: ${r.result}`))),
       open.pages.map((p) => h('details', null, h('summary', null, pageLink(ctx, p.path), ' ', badge({ update: 'changed', create: 'created', delete: 'deleted' }[p.action])), changes(p))));
     const view = live(() => [
@@ -70,7 +70,7 @@ app({
       table({
         rows: runs, key: (r) => r.id, none: 'No runs yet. Runs appear here when an assistant or an extension changes pages.', onRow: (r) => { open = r; view.update(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
         columns: [
-          { label: 'Run', get: (r) => r.title, cell: (r) => [h('b', null, r.title), h('div', { class: 'dim small' }, r.skill ? `skill ${r.skill}` : { tool: 'extension', agent: 'assistant' }[r.kind])] },
+          { label: 'Run', get: (r) => r.title, cell: (r) => [h('b', null, r.title), h('div', { class: 'dim small' }, isChat(r) ? 'by the assistant or a person' : r.skill ? `skill ${r.skill}` : { tool: 'extension', agent: 'assistant' }[r.kind])] },
           { label: 'Started by', get: (r) => r.user },
           { label: 'When', get: (r) => r.startedAt, cell: (r) => when(r.startedAt) },
           { label: 'Pages', num: true, get: (r) => r.pages.length },
@@ -91,7 +91,7 @@ app({
       state.textContent = `Recording chat turns in ${folder.value} (${plural(base.pages.length, 'page')}). Keep this app open.`;
       let queue = Promise.resolve();
       stop = ctx.actions.subscribeChatTurnCompleted((turn) => {
-        queue = queue.then(async () => { const r = await recordTurn(client, base, turn, folder.value); base = r.baseline; if (r.run) { toast(`Chat turn recorded: ${plural(r.run.pages.length, 'page')}.`); await refresh(); } }).catch((e) => toast(e.message, true));
+        queue = queue.then(async () => { const r = await recordTurn(client, base, turn, folder.value); base = r.baseline; if (r.run) { toast(`${plural(r.run.pages.length, 'page')} changed during the chat turn.`); await refresh(); } }).catch((e) => toast(e.message, true));
       });
       watch.textContent = 'Stop recording';
       ctx.actions.showPanel?.('chat');

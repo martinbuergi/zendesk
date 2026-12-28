@@ -1,6 +1,6 @@
 /* AI Disclosure: how much of a page came from AI, who checked it, and the label visitors see. */
 import { STORE } from './client.js';
-import { newId } from './ledger.js';
+import { newId, isChat } from './ledger.js';
 
 const FILE = `${STORE}/reviews.json`;
 export const LABEL_KEY = 'ai-disclosure';
@@ -23,7 +23,7 @@ export function disclosureRows(site, runs, reviews) {
       if (review) state = review.fingerprint === page.fingerprint ? 'reviewed' : 'changed since review';
     }
     return {
-      path: page.path, title: page.title, share, still, runs: mine.map((m) => m.run), state, review, label: page.meta[LABEL_KEY] || '', touched: mine.length > 0,
+      path: page.path, title: page.title, share, still, unsure: mine.some((m) => isChat(m.run)), runs: mine.map((m) => m.run), state, review, label: page.meta[LABEL_KEY] || '', touched: mine.length > 0,
     };
   }).sort((a, b) => b.share - a.share || Number(b.touched) - Number(a.touched) || a.path.localeCompare(b.path));
 }
@@ -44,8 +44,8 @@ export const evidence = (rows, client) => ({
   site: `${client.org}/${client.site}`,
   exportedAt: new Date().toISOString(),
   exportedBy: client.user,
-  method: 'Share = characters of visible text added by recorded AI runs and still unchanged on the page.',
+  method: 'Share = characters of visible text added by recorded AI runs and still unchanged on the page. Where authorCertain is false, the text may come from a person who edited during a chat turn.',
   pages: rows.filter((r) => r.touched).map((r) => ({
-    path: r.path, title: r.title, aiSharePercent: r.share, label: r.label || null, review: r.review ? { by: r.review.by, at: r.review.at, stillCurrent: r.state === 'reviewed' } : null, runs: r.runs.map((x) => ({ id: x.id, title: x.title, model: x.model || null, startedBy: x.user, at: x.startedAt })),
+    path: r.path, title: r.title, aiSharePercent: r.share, authorCertain: !r.unsure, label: r.label || null, review: r.review ? { by: r.review.by, at: r.review.at, stillCurrent: r.state === 'reviewed' } : null, runs: r.runs.map((x) => ({ id: x.id, title: x.title, model: x.model || null, authorCertain: !isChat(x), startedBy: x.user, at: x.startedAt })),
   })),
 });

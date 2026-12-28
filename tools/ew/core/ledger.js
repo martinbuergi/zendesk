@@ -103,6 +103,10 @@ export async function startRun(client, {
   return run;
 }
 
+/** Runs found by comparing pages around a chat turn: the assistant or a person made the changes. */
+export const CHAT_TITLE = 'Changes during a chat turn';
+export const isChat = (run) => run?.source === 'chat';
+
 export async function openRun(client, id) {
   const data = await client.getJson(runFile(id));
   if (!data) throw new Error(`Run ${id} not found`);
@@ -112,6 +116,8 @@ export async function openRun(client, id) {
 export async function listRuns(client) {
   const files = (await client.list(RUNS)).filter((f) => f.ext === 'json');
   const runs = await Promise.all(files.map((f) => client.getJson(f.path)));
+  // Runs saved under an older title get the current one.
+  runs.forEach((r) => { if (isChat(r)) r.title = CHAT_TITLE; });
   return runs.filter((r) => r?.id).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
@@ -186,7 +192,7 @@ export async function decide(client, run, decision) {
 export async function recordTurn(client, baseline, { status, sessionId, turnId }, root = '/') {
     const now = await loadSite(client, { root, skip: [] });
   const run = new Run(client, {
-    id: newId(), title: 'Assistant chat turn', skill: '', prompt: '', model: '', kind: 'agent', source: 'chat', sessionId, turnId, turnStatus: status, user: client.user, startedAt: new Date().toISOString(), status: 'done', pages: [],
+    id: newId(), title: CHAT_TITLE, skill: '', prompt: '', model: '', kind: 'agent', source: 'chat', sessionId, turnId, turnStatus: status, user: client.user, startedAt: new Date().toISOString(), status: 'done', pages: [],
   });
   const paths = new Set([...baseline.byPath.keys(), ...now.byPath.keys()]);
   for (const path of paths) {

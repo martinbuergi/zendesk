@@ -1,5 +1,6 @@
 /* Agent Scorecard: which skills save work, measured from the ledger. */
 import { Page } from './page.js';
+import { isChat } from './ledger.js';
 import { STORE } from './client.js';
 
 const PRICES = `${STORE}/prices.json`;
@@ -47,7 +48,7 @@ export async function scorecard(client, runs, prices, { days = 0, now = Date.now
       perPage: costs.length && pagesApproved ? cost / pagesApproved : null,
     };
   };
-  const groups = Object.entries(Object.groupBy(list, (r) => r.skill || 'Chat without a skill')).map(([k, rs]) => sum(k, rs)).sort((a, b) => b.runs - a.runs);
+  const groups = Object.entries(Object.groupBy(list, (r) => isChat(r) ? 'Chat turns (may include edits by people)' : r.skill || 'Assistant without a skill')).map(([k, rs]) => sum(k, rs)).sort((a, b) => b.runs - a.runs);
   return { total: sum('All', list), groups };
 }
 
