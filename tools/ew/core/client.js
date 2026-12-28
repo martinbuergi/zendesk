@@ -133,17 +133,30 @@ export class LiveClient {
 
   /**
    * Page or file as a visitor gets it, without sign-in. Returns { status, text }; status 0 means it could not be read.
-   * The live site allows no requests from other origins, but every branch serves the same published content:
-   * an app running on a branch address asks its own origin.
+   * That is always so in the browser: the live site allows no requests from other origins, and apps run on one.
    */
   async publicGet(path) {
-    const suffix = `--${this.site}--${this.org}.aem.live`;
-    const own = globalThis.location?.hostname?.endsWith(suffix) ? globalThis.location.origin : `https://main${suffix}`;
     try {
-      const r = await fetch(`${own}${path}`, { cache: 'no-store', credentials: 'omit', redirect: 'manual' });
-      if (r.type === 'opaqueredirect') return { status: 301, text: '' };
+      const r = await fetch(`https://main--${this.site}--${this.org}.aem.live${path}`);
       return { status: r.status, text: r.ok ? await r.text() : '' };
     } catch { return { status: 0, text: '' }; }
+  }
+
+  /** Is there a published page, a previewed page or a file from code at this address? null: could not be checked. */
+  async exists(path) {
+    try {
+      const resp = await this.call(this.aem('status', webPath(path)), undefined, true);
+      const s = resp ? await resp.json() : {};
+      return [s.live, s.preview, s.code].some((x) => x?.status === 200 || x?.redirectLocation);
+    } catch { return null; }
+  }
+
+  /** Text of the site's robots.txt, or null when it cannot be read. */
+  async robots() {
+    const open = await this.publicGet('/robots.txt');
+    if (open.status === 200) return open.text;
+    const resp = await this.call(`${HLX}/config/${this.org}/sites/${this.site}/robots.txt`, undefined, true).catch(() => null);
+    return resp ? resp.text() : null;
   }
 
   editUrl(path) { return `https://da.live/canvas#/${this.org}/${this.site}${path}`; }
@@ -218,6 +231,10 @@ export class DemoClient {
     if (snap) snap.paths = [...new Set([...snap.paths, ...paths])];
     else this.snaps.push({ name, title, paths: [...paths] });
   }
+
+  async exists(path) { return this.docs.has(docPath(path)); }
+
+  async robots() { return (await this.publicGet('/robots.txt')).text; }
 
   async publicGet(path) { return this.pub[path] ?? { status: this.docs.has(docPath(path)) ? 200 : 404, text: '' }; }
 

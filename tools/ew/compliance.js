@@ -15,11 +15,11 @@ app({
       const { brokenLinks } = await import('./core/impact.js');
       const { pool } = await import('./core/page.js');
       const all = [...new Set(brokenLinks(site).map((b) => b.to))];
-      await pool(all.slice(0, 300), 8, async (p) => {
+      await pool(all.slice(0, 300), 5, async (p) => {
         if (await client.getHtml(p) !== null) { known.add(p); return; }
-        const { status } = await client.publicGet(p);
-        if (status !== 404) known.add(p);
-        if (!status) unread += 1;
+        const found = await client.exists(p);
+        if (found !== false) known.add(p);
+        if (found === null) unread += 1;
       });
       all.slice(300).forEach((p) => known.add(p));
       unread += Math.max(0, all.length - 300);
