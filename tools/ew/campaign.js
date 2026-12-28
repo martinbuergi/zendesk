@@ -1,5 +1,5 @@
 import { app, h, live, table, badge, button, busy, field, toast, plural, dialog, stat, pageLink, confirm, empty, select } from './ui/ui.js';
-import { loadCampaigns, saveCampaign, buildPlan, createDrafts, bundle, openCopy } from './core/campaign.js';
+import { loadCampaigns, saveCampaign, buildPlan, createDrafts, syncDrafts, bundle, openCopy } from './core/campaign.js';
 import { Page } from './core/page.js';
 
 const TONE = { planned: '', drafted: 'info', 'in snapshot': 'good', 'exists already': 'warn' };
@@ -25,8 +25,7 @@ app({
     };
     if (!c) return empty(h('p', null, 'No campaigns yet.'), button('New campaign', busy(brief), 'primary'));
     // Copy still to be written, per drafted page.
-    const todo = new Map();
-    for (const i of c.items) if (i.kind !== 'update' && i.status !== 'planned') { const html = await client.getHtml(i.path); if (html) todo.set(i.path, openCopy(new Page(i.path, html))); }
+    const todo = new Map([...await syncDrafts(site, c)].map(([path, html]) => [path, openCopy(new Page(path, html))]));
     const today = new Date().toISOString().slice(0, 10);
     const write = () => ctx.ask(`Write the open copy for the campaign “${c.name}”.\nGoal: ${c.goal}\nAudience: ${c.audience}\nReplace each “[To write: …]” on these pages. Use only facts from this site. Show me the text before saving.\n${[...todo].filter(([, t]) => t.length).map(([p, t]) => `- ${p}: ${t.join('; ')}`).join('\n')}`);
     const planned = () => c.items.filter((i) => i.status === 'planned');
@@ -39,7 +38,7 @@ app({
         planned().length > 0 && button('Create drafts…', busy(async () => {
           const up = planned().filter((i) => i.kind === 'update').length;
           if (!await confirm('Create drafts?', [`${plural(planned().length - up, 'new page')} from the brief. Missing texts are marked “To write”.`, up ? `The teaser is added to ${plural(up, 'existing page')}. They are saved, not published.` : ''], 'Create drafts')) return;
-          await ctx.change({ title: `Drafts for “${c.name}”`, skill: 'campaign-workspace' }, (run) => createDrafts(site, run, c)); toast('Drafts created.'); await ctx.reload();
+          await ctx.change({ title: `Drafts for “${c.name}”`, skill: 'campaign-workspace' }, (run) => createDrafts(site, run, c)).finally(() => ctx.reload()); toast('Drafts created.');
         }), 'primary'),
         gaps > 0 && button('Ask the assistant to write', busy(write)),
         !planned().length && button('Put in snapshot…', busy(async () => { if (!await confirm('Preview and add to the snapshot?', [`${plural(c.items.length, 'page')} will be previewed and added to “${c.snapshot}”. Nothing goes live until the snapshot is published.`, gaps ? `${plural(gaps, 'text')} still to write.` : ''], 'Add to snapshot')) return; await bundle(client, c); toast('In the snapshot. Request publishing from there.'); await ctx.reload(); }), gaps ? '' : 'primary')),

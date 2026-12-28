@@ -1,5 +1,5 @@
 /* Campaign Workspace: brief → plan → drafts → one snapshot. */
-import { slug, docPath, esc, matches } from './page.js';
+import { slug, docPath, esc, matches, pool } from './page.js';
 import { STORE } from './client.js';
 
 const FILE = `${STORE}/campaigns.json`;
@@ -59,15 +59,18 @@ export function draftHtml(campaign, item) {
   return wrap(body[kind], meta);
 }
 
+const teaserOf = (campaign) => campaign.items.find((i) => i.kind === 'fragment');
+const hasTeaser = (page, teaser) => page.links.some((l) => l.href.endsWith(teaser.path));
+
 /** Creates missing drafts and puts the teaser on the pages to update. Existing pages are never overwritten. */
 export async function createDrafts(site, run, campaign) {
-  const teaser = campaign.items.find((i) => i.kind === 'fragment');
-  for (const item of campaign.items.filter((i) => i.status === 'planned')) {
+  const teaser = teaserOf(campaign);
+  const draft = async (item) => {
     const path = docPath(item.path);
     if (item.kind === 'update') {
       const page = site.byPath.get(path);
-      if (!page) continue; // not in the loaded folder: stays planned
-      if (teaser && !page.links.some((l) => l.href.endsWith(teaser.path))) {
+      if (!page) return; // not in the loaded folder: stays planned
+      if (teaser && !hasTeaser(page, teaser)) {
         const copy = page.clone();
         const sec = copy.main.ownerDocument.createElement('div');
         sec.innerHTML = `<div class="fragment"><div><div><a href="${site.client.viewUrl(teaser.path)}">${esc(teaser.title)}</a></div></div></div>`;
@@ -80,8 +83,28 @@ export async function createDrafts(site, run, campaign) {
       if (free) await run.write(path, draftHtml(campaign, item));
       item.status = free ? 'drafted' : 'exists already';
     }
-  }
+  };
+  // One failed page does not stop the others, and what was created is remembered.
+  const failed = [];
+  await pool(campaign.items.filter((i) => i.status === 'planned'), 5, (item) => draft(item).catch((e) => { failed.push(`${item.path}: ${e.message}`); }));
   await saveCampaign(site.client, campaign);
+  if (failed.length) throw new Error(`Not drafted: ${failed.join('; ')}`);
+}
+
+/** Drafts that were undone or deleted since are planned again. Returns the drafted pages as Map(path → html). */
+export async function syncDrafts(site, campaign) {
+  const found = new Map(); const teaser = teaserOf(campaign);
+  await pool(campaign.items.filter((i) => i.status !== 'planned'), 5, async (item) => {
+    const path = docPath(item.path);
+    if (item.kind === 'update') {
+      const page = site.byPath.get(path);
+      if (item.status === 'drafted' && page && teaser && !hasTeaser(page, teaser)) item.status = 'planned';
+      return;
+    }
+    const html = await site.client.getHtml(path);
+    if (html === null) item.status = 'planned'; else found.set(item.path, html);
+  });
+  return found;
 }
 
 export const openCopy = (page) => page.chunks.filter((c) => c.text.startsWith('[To write:')).map((c) => c.text.slice(11, -1));

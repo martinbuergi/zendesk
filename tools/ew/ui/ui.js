@@ -45,6 +45,14 @@ export function toast(text, bad = false) {
   setTimeout(() => t.remove(), bad ? 9000 : 4500);
 }
 
+/** A message that stays until `close`: for work that takes longer than a moment. */
+export function working(text) {
+  document.querySelector('.toast')?.remove();
+  const t = h('div', { class: 'toast', role: 'status' }, text);
+  document.body.append(t);
+  return { say: (x) => { t.textContent = x; }, close: () => t.remove() };
+}
+
 /** Runs an async handler with the button disabled, and shows errors instead of losing them. */
 export const busy = (fn) => async (e) => {
   const b = e?.currentTarget;
@@ -170,8 +178,12 @@ export async function app({ title, intro, needs = 'site', setup }) {
   };
   /** Runs changes as one ledger run, so that they can be undone together. */
   ctx.change = async (info, fn) => {
-    const run = await startRun(client, { kind: 'tool', ...info });
-    try { return await fn(run); } finally { await run.finish(); }
+    const note = working('Saving…');
+    try {
+      const run = await startRun(client, { kind: 'tool', ...info });
+      run.onPage = (n) => note.say(`Saving… ${n} ${n === 1 ? 'page' : 'pages'} done.`);
+      try { return await fn(run); } finally { await run.finish(); }
+    } finally { note.close(); }
   };
   ctx.undoLink = () => h('a', { href: href('ledger') }, 'Agent Ledger');
   ctx.reload = async () => {

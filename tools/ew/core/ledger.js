@@ -70,6 +70,7 @@ export class Run {
     entry.removed = [...new Set([...(entry.removed || []), ...removed])];
     entry.at = new Date().toISOString();
     await this.save();
+    this.onPage?.(this.data.pages.length);
     return entry;
   }
 
@@ -82,6 +83,7 @@ export class Run {
     await this.client.remove(path);
     entry.afterFp = null;
     await this.save();
+    this.onPage?.(this.data.pages.length);
     return entry;
   }
 
