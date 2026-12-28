@@ -14,7 +14,7 @@ const file = (path) => (/\.[a-z0-9]+$/i.test(path) ? path : `${docPath(path)}.ht
 export function readLog(entries) {
   const seen = new Map();
   return entries.flatMap((e) => {
-    const event = { preview: 'previewed', live: e.method === 'DELETE' ? 'unpublished' : 'published' }[e.route];
+    const event = { preview: e.method === 'DELETE' ? null : 'previewed', live: e.method === 'DELETE' ? 'unpublished' : 'published' }[e.route];
     if (!event || e.status >= 400) return [];
     const list = (e.paths?.length ? e.paths : [e.path]).map((p) => (typeof p === 'string' ? { path: p } : p)).filter((p) => p?.path && !(p.status >= 400));
     return list.flatMap(({ path }) => {
