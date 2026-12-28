@@ -120,7 +120,7 @@ app({
       if (!mine) return;
       if (!gone) await check('remove the file', async () => { await client.unpublish(RED); await client.call(client.aem('preview', RED), { method: 'DELETE' }, true); await client.call(client.url('source', RED), { method: 'DELETE' }, true); const s = await client.status(RED); must(!s.live && !s.preview, 'still online'); must(await client.getJson(RED, { strict: true }) === null, 'document still there'); });
       // The edge keeps answering with the old redirect for up to two hours unless the address itself is cleared.
-      await check('clear the cached redirect', async () => { await client.unpublish(ENTRY.Source); await client.call(client.aem('preview', ENTRY.Source), { method: 'DELETE' }, true); });
+      await check('clear the cached redirect', async () => { await client.call(client.aem('cache', ENTRY.Source), { method: 'POST' }); });
       out.append(h('li', null, h('b', null, 'Finished')));
     });
     const kinds = busy(async () => { out.replaceChildren(); await check('log entries', async () => { const { entries = [] } = await (await client.call(`${client.aem('log')}?since=1h`)).json(); const m = new Map(); entries.filter((e) => JSON.stringify(e).includes('/drafts/ew-suite/')).forEach((e) => m.set(`${e.route} ${e.method} ${Object.keys(e).sort()} ${typeof e.paths?.[0]}`, { ...e, user: undefined, ip: undefined })); m.forEach((e) => out.append(h('li', null, JSON.stringify(e)))); const l = (await client.log('1h')).filter((e) => e.path.startsWith('/drafts/ew-suite/')); return `${m.size} kinds, read as: ${Object.entries(Object.groupBy(l, (e) => e.event)).map(([k, v]) => `${v.length} ${k}`).join(', ')}`; }); });
