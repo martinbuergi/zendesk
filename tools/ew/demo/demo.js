@@ -90,6 +90,8 @@ export async function demoFrom(data, { runs = true } = {}) {
       { at: iso(now - 1.6 * HOUR), user: 'Dana Reyes', path: '/customer/babbel', event: 'previewed' },
     ],
   });
+  // Three descriptions are taken away, so that the compliance report has something to fix.
+  for (const p of ['/sell', '/partner', '/demo']) if (client.docs.has(p)) { const page = new Page(p, client.docs.get(p).html); page.setMeta('description', ''); client.docs.get(p).html = page.html; }
   client.known = new Set(data.known);
   client.takenAt = data.takenAt;
   if (runs) await sampleRuns(client, now);

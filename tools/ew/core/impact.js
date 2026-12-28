@@ -32,7 +32,7 @@ export async function findReferences(site, target) {
     Object.entries(tabs).forEach(([tab, sheet]) => (Array.isArray(sheet?.data) ? sheet.data : []).forEach((row, i) => {
       Object.entries(row).forEach(([col, value]) => {
         const to = typeof value === 'string' && /^(\/|https?:)/.test(value) ? localTarget(value, client) : null;
-        if (to && covers(target, to)) refs.push({ from: `${path}.json`, type: 'sheet', to, href: value, text: `${tab}, row ${i + 1}, ${col}` });
+        if (to && covers(target, to)) refs.push({ from: path.endsWith('.json') ? path : `${path}.json`, type: 'sheet', to, href: value, text: `${tab}, row ${i + 1}, ${col}` });
       });
     }));
   });

@@ -21,7 +21,7 @@ export function h(tag, props, ...children) {
 /** A part of the page that can redraw itself without touching the rest (keeps focus in filters). */
 export function live(draw) {
   const el = h('div');
-  el.update = () => { el.replaceChildren(...[draw()].flat().filter(Boolean)); return el; };
+  el.update = () => { el.replaceChildren(...[draw()].flat(4).filter(Boolean)); return el; };
   return el.update();
 }
 
@@ -183,7 +183,7 @@ export async function app({ title, intro, needs = 'site', setup }) {
         ctx.site = await loadSite(client, { root: ctx.root, onProgress: (n, all) => { bar.max = all; bar.value = n; text.textContent = `Reading ${n} of ${all} files…`; } });
         if (!ctx.site.pages.length) { body.replaceChildren(empty(`No pages found in ${ctx.root}.`)); return; }
       }
-      body.replaceChildren(...[await setup(ctx)].flat().filter(Boolean));
+      body.replaceChildren(...[await setup(ctx)].flat(4).filter(Boolean));
     } catch (e) { body.replaceChildren(empty(e.message)); console.error(e); } // eslint-disable-line no-console
   };
   await ctx.reload();

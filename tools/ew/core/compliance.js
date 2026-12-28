@@ -25,7 +25,7 @@ export const folderOf = (path) => (path.split('/').length > 2 ? `/${path.split('
 /** `known` confirms addresses that exist without being an authored page. */
 export function runChecks(site, { known, at = Date.now() } = {}) {
   const broken = Map.groupBy(brokenLinks(site, known), (b) => b.from);
-  const pages = site.pages.filter((p) => !/\/(nav|footer)[\w-]*$/.test(p.path)).map((p) => {
+  const pages = site.pages.filter((p) => !/\/(nav|footer)[\w-]*$/.test(p.path) && !p.main.querySelector('div.da-form')).map((p) => {
     const issues = RULES.flatMap((r) => { const detail = r.check(p, { broken }); return detail ? [{ rule: r.id, detail }] : []; });
     const lost = issues.reduce((n, i) => n + RULES.find((r) => r.id === i.rule).weight, 0);
     return { path: p.path, title: p.title, folder: folderOf(p.path), issues, score: Math.round(100 * (1 - lost / TOTAL)) };
