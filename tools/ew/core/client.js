@@ -79,10 +79,11 @@ export class LiveClient {
 
   async remove(path) { await this.call(this.url('source', file(path)), { method: 'DELETE' }, true); }
 
-  async getJson(path) {
+  /** null when there is no such file. An unreadable file is null too, unless `strict`: then it is an error. */
+  async getJson(path, { strict } = {}) {
     const resp = await this.call(this.url('source', path.endsWith('.json') ? path : `${path}.json`), { cache: 'no-store' }, true);
     if (!resp) return null;
-    try { return await resp.json(); } catch { return null; }
+    try { return await resp.json(); } catch { if (strict) throw new Error(`${path} exists but cannot be read.`); return null; }
   }
 
   putJson(path, json) {

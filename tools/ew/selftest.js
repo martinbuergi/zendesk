@@ -10,6 +10,7 @@ import { STORE } from './core/client.js';
 
 const ROOT = '/drafts/ew-suite/selftest';
 const PUB = '/drafts/ew-suite/publishtest';
+const MOVE = '/drafts/ew-suite/movetest';
 const SNAP = 'ew-suite-publishtest';
 const SOURCES = ['/customer/canva', '/customer/babbel', '/customer/docebo', '/customer/koho'];
 
@@ -76,7 +77,30 @@ app({
       await check('clean up: campaign list', async () => { if (campaigns) await client.putJson(`${STORE}/campaigns.json`, campaigns); else await client.remove(`${STORE}/campaigns.json`); });
       out.append(h('li', null, h('b', null, 'Finished')));
     });
+    // Moving with a redirect. The redirects file of the site is not touched: a copy in the test folder takes its place.
+    const moving = busy(async () => {
+      out.replaceChildren();
+      const sheet = `${MOVE}/redirects.json`;
+      const c = Object.create(client);
+      const at = (path) => { const x = path === '/redirects.json' ? sheet : path; if (!x.startsWith(`${MOVE}/`) && !x.startsWith(`${STORE}/`)) throw new Error(`refused: ${x}`); return x; };
+      c.getJson = (path, o) => client.getJson(at(path), o); c.putJson = (path, j) => client.putJson(at(path), j);
+      c.putHtml = (path, x) => client.putHtml(at(path), x); c.remove = (path) => client.remove(at(path));
+      const [from, to, other] = ['old', 'new', 'other'].map((n) => `${MOVE}/${n}`);
+      const doc = (x) => `<body><header></header><main><div>${x}</div><div><div class="metadata"><div><div>robots</div><div>noindex, nofollow</div></div></div></div></main><footer></footer></body>`;
+      const read = () => loadSite(c, { root: MOVE, skip: [] });
+      const free = !(await client.list(MOVE)).length;
+      await check('test folder is free', async () => must(free, 'left over from an earlier run'));
+      if (!free) return;
+      let r;
+      await check('move a published page', async () => { await c.putHtml(from, doc('<h1>Moved page</h1>')); await c.putHtml(other, doc(`<h1>Other</h1><p><a href="${from}?a=1#b">Link</a></p>`)); await c.putJson(sheet, { ':type': 'sheet', total: 1, limit: 1, offset: 0, data: [{ Source: '/before', Destination: from }] }); await client.publish(from); r = await startRun(c, { title: 'Self-test: move with redirect', kind: 'tool', skill: 'selftest' }); const res = await applyChange(await read(), r, { action: 'move', target: from, to }); await r.finish(); must(res.links === 1 && res.redirects === 1, JSON.stringify(res)); return JSON.stringify(res); });
+      await check('link keeps query and anchor', async () => must((await client.getHtml(other)).includes(`${to}?a=1#b`), 'link not updated'));
+      await check('redirects: new entry, old chain shortened', async () => { const { data } = await client.getJson(sheet, { strict: true }); const s = data.map((x) => `${x.Source}>${x.Destination}`).join(' '); must(s === `/before>${to} ${from}>${to}`, s); });
+      await check('publish what changed', async () => { for (const x of [to, other, sheet]) await client.publish(x); must((await client.status(to)).live && (await client.status(from)).live, 'unexpected state'); await new Promise((ok) => { setTimeout(ok, 25000); }); return 'the old address stays live until its redirect or an unpublish'; });
+      await check('undo the move', async () => { const res = await undoRun(c, r.data); must(await client.getHtml(from) && await client.getHtml(to) === null, JSON.stringify(res)); must((await client.getHtml(other)).includes(`${from}?a=1#b`), 'link not restored'); });
+      await check('clean up', async () => { for (const x of [from, to, other, sheet]) { await client.unpublish(x); await client.call(client.aem('preview', x), { method: 'DELETE' }, true); } for (const x of [from, to, other]) await c.remove(x); await client.call(client.url('source', sheet), { method: 'DELETE' }, true); must(!(await client.list(MOVE)).length, 'documents left'); for (const x of [from, to, other]) { const s = await client.status(x); must(!s.live && !s.preview, `${x} still online`); } });
+      out.append(h('li', null, h('b', null, 'Finished')));
+    });
     const kinds = busy(async () => { out.replaceChildren(); await check('log entries', async () => { const { entries = [] } = await (await client.call(`${client.aem('log')}?since=1h`)).json(); const m = new Map(); entries.filter((e) => JSON.stringify(e).includes('/drafts/ew-suite/')).forEach((e) => m.set(`${e.route} ${e.method} ${Object.keys(e).sort()} ${typeof e.paths?.[0]}`, { ...e, user: undefined, ip: undefined })); m.forEach((e) => out.append(h('li', null, JSON.stringify(e)))); const l = (await client.log('1h')).filter((e) => e.path.startsWith('/drafts/ew-suite/')); return `${m.size} kinds, read as: ${Object.entries(Object.groupBy(l, (e) => e.event)).map(([k, v]) => `${v.length} ${k}`).join(', ')}`; }); });
-    return [h('div', { class: 'bar' }, button('Run', run, 'primary'), button('Run publishing test', publishing), button('Show log entries', kinds)), out];
+    return [h('div', { class: 'bar' }, button('Run', run, 'primary'), button('Run publishing test', publishing), button('Run move test', moving), button('Show log entries', kinds)), out];
   },
 });

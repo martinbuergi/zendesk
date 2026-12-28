@@ -65,7 +65,7 @@ function relink(page, client, map) {
 }
 
 export async function addRedirects(client, pairs) {
-  const sheet = (await client.getJson('/redirects.json')) || { ':type': 'sheet', data: [] };
+  const sheet = (await client.getJson('/redirects.json', { strict: true })) || { ':type': 'sheet', data: [] };
   // A workbook with several tabs keeps its redirects in the default tab.
   const tab = Array.isArray(sheet.data) ? sheet : (sheet.default || sheet.redirects || sheet.data);
   if (!Array.isArray(tab?.data)) throw new Error('The redirects sheet has an unexpected layout. No redirect was added.');

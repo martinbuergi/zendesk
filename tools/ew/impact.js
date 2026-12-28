@@ -38,11 +38,11 @@ app({
       const links = refs.filter((r) => ['link', 'fragment', 'navigation', 'page setting'].includes(r.type));
       const what = [`${plural(n, 'page')} ${state.action === 'move' ? `will move to ${state.to}` : 'will be deleted'}.`,
         state.to ? `${plural(links.length, 'link')} on ${plural(new Set(links.map((l) => l.from)).size, 'page')} will be updated, and redirects added.` : `No replacement: ${plural(links.length, 'link')} will lead nowhere.`,
-        'Changed pages are not published. The run can be undone in the Agent Ledger; redirects stay and must be removed by hand.'];
+        `Nothing is published. For visitors the change starts when you publish the changed pages${state.to ? ' and the file “redirects”' : ''}.`, 'The run can be undone in the Agent Ledger; redirects stay and must be removed by hand.'];
       if (!await confirm(state.action === 'move' ? 'Move and update links?' : 'Delete?', what, state.action === 'move' ? 'Move' : 'Delete', state.action === 'delete')) return;
       const r = await ctx.change({ title: `${state.action === 'move' ? 'Move' : 'Delete'} ${state.target}`, skill: 'impact-check' }, (run) => applyChange(site, run, { action: state.action, target: norm(), to: state.to || undefined }));
       state = { ...state, target: state.action === 'move' ? state.to : '', to: '' };
-      toast(`Done: ${plural(r.links, 'link')} updated on ${plural(r.pages, 'page')}, ${plural(r.redirects, 'redirect')} added.`);
+      toast(`Done: ${plural(r.links, 'link')} updated on ${plural(r.pages, 'page')}, ${plural(r.redirects, 'redirect')} added.${r.redirects ? ' Publish “redirects” to switch them on.' : ''}`);
       await ctx.reload();
     };
     const out = live(() => {

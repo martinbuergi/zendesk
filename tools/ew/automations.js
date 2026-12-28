@@ -3,7 +3,7 @@ import { loadRules, saveRules, loadResults, saveResults, processEvents, runRule,
 import { matches } from './core/page.js';
 import { newId } from './core/ledger.js';
 
-const TONE = { passed: 'good', 'to review': 'warn', failed: 'bad', 'waiting for assistant': 'info', done: '', 'page gone': '' };
+const TONE = { passed: 'good', 'to review': 'warn', failed: 'bad', 'waiting for assistant': 'info', done: '', 'page gone': '', 'in chat': 'info' };
 const EVENT = { previewed: 'is previewed', published: 'is published', unpublished: 'is unpublished', schedule: 'on a schedule' };
 
 app({
@@ -51,7 +51,7 @@ app({
             { label: 'Page', get: (r) => r.path, cell: (r) => [pageLink(ctx, r.path), h('div', { class: 'dim small' }, `${r.event}${r.by ? ` by ${r.by}` : ''}, ${when(r.at)}`)] }, { label: 'Automation', get: (r) => r.rule },
             { label: 'Result', cell: (r) => (r.prompt ? h('span', { class: 'dim' }, r.prompt.slice(0, 140)) : h('ul', { style: 'margin:0;padding-left:18px' }, r.findings.slice(0, 5).map((f) => h('li', null, f)), r.findings.length > 5 && h('li', null, `and ${r.findings.length - 5} more`))) },
             { label: 'State', get: (r) => r.state, cell: (r) => badge(r.state, TONE[r.state]) },
-            { label: '', cell: (r) => h('span', { class: 'nowrap' }, r.state === 'waiting for assistant' && button('Send to assistant', busy(async () => { await ctx.ask(r.prompt); await close(r); }), 'plain'), !['passed', 'done', 'page gone'].includes(r.state) && button('Done', busy(() => close(r)), 'plain')) }] })]]);
+            { label: '', cell: (r) => h('span', { class: 'nowrap' }, ['waiting for assistant', 'in chat'].includes(r.state) && button(r.state === 'in chat' ? 'Put in chat again' : 'Put in chat', busy(async () => { await ctx.ask(r.prompt); r.state = 'in chat'; await saveResults(client, results); view.update(); }), 'plain'), !['passed', 'done', 'page gone'].includes(r.state) && button('Done', busy(() => close(r)), 'plain')) }] })]]);
     return view;
   },
 });

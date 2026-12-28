@@ -66,7 +66,8 @@ export async function createDrafts(site, run, campaign) {
     const path = docPath(item.path);
     if (item.kind === 'update') {
       const page = site.byPath.get(path);
-      if (page && teaser && !page.links.some((l) => l.href.endsWith(teaser.path))) {
+      if (!page) continue; // not in the loaded folder: stays planned
+      if (teaser && !page.links.some((l) => l.href.endsWith(teaser.path))) {
         const copy = page.clone();
         const sec = copy.main.ownerDocument.createElement('div');
         sec.innerHTML = `<div class="fragment"><div><div><a href="${site.client.viewUrl(teaser.path)}">${esc(teaser.title)}</a></div></div></div>`;
