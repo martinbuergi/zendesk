@@ -56,7 +56,7 @@ app({
       c.addToSnapshot = async (name, title, paths) => { paths.forEach(only); if (name !== SNAP || !paths.length) throw new Error('refused: other snapshot'); return client.addToSnapshot(name, title, paths); };
       const names = ['one', 'two', 'three'].map((n) => `${PUB}/${n}`); const [one, two, three] = names;
       const doc = (t) => `<body><header></header><main><div><h1>Publishing test</h1><p>${t}</p></div><div><div class="metadata"><div><div>robots</div><div>noindex, nofollow</div></div></div></div></main><footer></footer></body>`;
-      const visitor = async (path, want) => { let g; for (let i = 0; i < 10; i += 1) { g = await client.publicGet(path); if (!g.status) return 'public address to be checked outside the app'; if (want === 404 ? g.status === 404 : g.status === 200 && g.text.includes(want)) return `${i + 1}. try`; await new Promise((r) => { setTimeout(r, 2000); }); } throw new Error(`visitor got ${g.status}, expected ${want}`); };
+      const visitor = async (path, want) => { let g; for (let i = 0; i < 10; i += 1) { g = await client.publicGet(path); if (!g.status) { await new Promise((r) => { setTimeout(r, 4000); }); return 'public address to be checked outside the app'; } if (want === 404 ? g.status === 404 : g.status === 200 && g.text.includes(want)) return `${i + 1}. try`; await new Promise((r) => { setTimeout(r, 2000); }); } throw new Error(`visitor got ${g.status}, expected ${want}`); };
       const manifest = async () => (await client.snapshots()).find((s) => s.name === SNAP);
       const campaigns = await client.getJson(`${STORE}/campaigns.json`);
       const free = !(await manifest()) && !(await client.list(PUB)).length;
