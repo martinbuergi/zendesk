@@ -94,6 +94,7 @@ app({
         queue = queue.then(async () => { const r = await recordTurn(client, base, turn, folder.value); base = r.baseline; if (r.run) { toast(`Chat turn recorded: ${plural(r.run.pages.length, 'page')}.`); await refresh(); } }).catch((e) => toast(e.message, true));
       });
       watch.textContent = 'Stop recording';
+      ctx.actions.showPanel?.('chat');
     }));
     return [can ? h('div', { class: 'bar' }, h('label', { class: 'field' }, 'Folder to record', folder), watch, state) : h('p', { class: 'dim small' }, 'This host does not report finished chat turns, so only runs of extensions and MCP tools are recorded.'), view];
   },
