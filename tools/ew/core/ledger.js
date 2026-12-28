@@ -3,7 +3,7 @@
  * Before the first write to a page we save a version labelled with the run id.
  * After it we keep a fingerprint, so undo can tell whether somebody edited the page since.
  */
-import { Page, diffChunks, docPath } from './page.js';
+import { Page, diffChunks, docPath, loadSite, pool } from './page.js';
 import { STORE } from './client.js';
 
 const RUNS = `${STORE}/runs`;
@@ -15,7 +15,20 @@ export const newId = (now = Date.now()) => `${new Date(now).toISOString().slice(
 export class Run {
   constructor(client, data) { this.client = client; this.data = data; }
 
-  save() { return this.client.putJson(runFile(this.data.id), this.data); }
+  /** Saves in order; calls that arrive during a save share the next one. */
+  save() {
+    if (!this.queued) {
+      this.queued = (this.saving || Promise.resolve()).catch(() => {}).then(() => {
+        this.queued = null;
+        this.saving = this.client.putJson(runFile(this.data.id), this.data);
+        return this.saving;
+      });
+    }
+    return this.queued;
+  }
+
+  /** Writes many pages, a few at a time. items: [{ path, html, expected }] */
+  writeAll(items) { return pool(items, 5, ({ path, html, expected }) => this.write(path, html, { expected })); }
 
   async before(path, action, html) {
     const known = this.data.pages.find((p) => p.path === path);
@@ -23,14 +36,17 @@ export class Run {
     const entry = { path, action, beforeFp: html === null ? null : new Page(path, html).fingerprint };
     if (html !== null) {
       const label = `Before run ${this.data.id}`;
-      const version = action === 'delete' ? null : await this.client.createVersion(path, label).catch(() => null);
+      const [version, status] = await Promise.all([
+        action === 'delete' ? null : this.client.createVersion(path, label).catch(() => null),
+        this.client.status(path).catch(() => ({})),
+      ]);
+      entry.wasLive = Boolean(status.live);
       if (version) entry.version = { id: version.id, url: version.url, label };
       else {
         // No version to go back to (deleted page, or history not available): keep our own copy.
         entry.backup = `${STORE}/backup/${this.data.id}${path}`;
         await this.client.putHtml(entry.backup, html);
       }
-      entry.wasLive = Boolean((await this.client.status(path).catch(() => ({}))).live);
     }
     this.data.pages.push(entry);
     return entry;
@@ -129,7 +145,7 @@ function listRunsCached(client) {
 export async function undoRun(client, run, { force = [], republish = false } = {}) {
   const plan = await planUndo(client, run);
   const results = [];
-  for (const entry of plan) {
+  await pool(plan, 5, async (entry) => {
     const { path, step } = entry;
     if (step === 'nothing' || (step === 'conflict' && !force.includes(path))) {
       results.push({ path, result: step === 'nothing' ? 'already as before' : 'kept, edited since' });
@@ -148,7 +164,7 @@ export async function undoRun(client, run, { force = [], republish = false } = {
         results.push({ path, result: 'restored' });
       }
     }
-  }
+  });
   const failed = results.some((r) => r.result.startsWith('failed') || r.result.startsWith('kept'));
   Object.assign(run, {
     status: failed ? 'partly undone' : 'undone', undo: { by: client.user, at: new Date().toISOString(), results },
@@ -168,8 +184,7 @@ export async function decide(client, run, decision) {
  * so we compare the pages with the copy taken before the turn.
  */
 export async function recordTurn(client, baseline, { status, sessionId, turnId }, root = '/') {
-  const { loadSite } = await import('./page.js');
-  const now = await loadSite(client, { root });
+    const now = await loadSite(client, { root });
   const run = new Run(client, {
     id: newId(), title: 'Assistant chat turn', skill: '', prompt: '', model: '', kind: 'agent', source: 'chat', sessionId, turnId, turnStatus: status, user: client.user, startedAt: new Date().toISOString(), status: 'done', pages: [],
   });

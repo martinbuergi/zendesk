@@ -34,7 +34,7 @@ app({
       const ok = await dialog({ title: `Correct ${plural(list.length, 'usage')} on ${plural(byPage.length, 'page')}?`, wide: true, ok: 'Correct', body: [...list.map((u) => h('div', { style: 'margin:10px 0' }, h('b', null, u.path), h('div', { class: 'diff' }, h('div', { class: 'old' }, u.text), h('div', { class: 'new' }, u.text.replace(u.match, u.match.replace(u.found, open.value)))))), h('p', { class: 'dim' }, 'Pages are saved, not published.')] });
       if (!ok) return;
       let n = 0;
-      await ctx.change({ title: `Correct “${open.name}” to ${open.value}`, skill: 'fact-registry' }, async (run) => { for (const [path, r] of byPage) if (r.replaced) { await run.write(path, r.page.html, { expected: site.byPath.get(path).fingerprint }); n += r.replaced; } });
+      await ctx.change({ title: `Correct “${open.name}” to ${open.value}`, skill: 'fact-registry' }, async (run) => { await run.writeAll(byPage.filter(([, r]) => r.replaced).map(([path, r]) => { n += r.replaced; return { path, html: r.page.html, expected: site.byPath.get(path).fingerprint }; })); });
       toast(n === list.length ? `${plural(n, 'usage')} corrected.` : `${n} of ${list.length} corrected. The others are split by formatting or a link: open the page.`, n !== list.length);
       const keep = open.id; await ctx.reload(); return keep;
     };

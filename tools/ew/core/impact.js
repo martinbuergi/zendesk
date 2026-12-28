@@ -1,5 +1,5 @@
 /* Impact Check: who points at a page or folder, and what a move or delete has to change. */
-import { docPath, webPath, localTarget, Page } from './page.js';
+import { docPath, webPath, localTarget, Page, pool } from './page.js';
 
 const NAV = /^\/(.*\/)?(nav|footer|header)[\w-]*$/;
 
@@ -102,23 +102,22 @@ export async function applyChange(site, run, { action, target, to, redirect = tr
   const map = (path) => (path && covers(target, path) ? dest(path) : null);
   const result = { links: 0, pages: 0, moved: 0, redirects: 0 };
   if (to) {
-    for (const page of site.pages.filter((p) => action === 'move' || !covers(target, p.path))) {
+    const changed = [];
+    site.pages.filter((p) => action === 'move' || !covers(target, p.path)).forEach((page) => {
       const copy = page.clone();
       const n = relink(copy, client, map);
-      if (n) {
-        const path = page.path;
-        await run.write(path, copy.html, { expected: page.fingerprint });
-        site.byPath.set(path, copy);
-        result.links += n;
-        result.pages += 1;
-      }
-    }
+      if (!n) return;
+      changed.push({ path: page.path, html: copy.html, expected: page.fingerprint });
+      result.links += n;
+    });
+    await run.writeAll(changed);
+    result.pages = changed.length;
   }
-  for (const page of affected) {
+  await pool(affected, 4, async (page) => {
     if (action === 'move') await run.write(dest(page.path), (await client.getHtml(page.path)));
     await run.remove(page.path);
     result.moved += 1;
-  }
+  });
   if (redirect && to) {
     await addRedirects(client, affected.map((p) => [p.path, dest(p.path)]));
     result.redirects = affected.length;

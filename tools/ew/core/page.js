@@ -88,7 +88,7 @@ export class Page {
       .map((el) => {
         const [name, ...variants] = el.className.split(/\s+/);
         return { name, variants, el, section };
-      })).filter((b) => b.name !== 'metadata');
+      })).filter((b) => !['metadata', 'section-metadata'].includes(b.name));
   }
 
   get metaBlock() { return this.main.querySelector('div.metadata'); }
@@ -154,7 +154,7 @@ export class Page {
   get chunks() {
     const meta = this.metaBlock;
     return [...this.main.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,div,pre')]
-      .filter((el) => (!meta || !meta.contains(el)) && !el.querySelector(BLOCKY))
+      .filter((el) => (!meta || !meta.contains(el)) && !el.closest('div.section-metadata') && !el.querySelector(BLOCKY))
       .map((el) => ({ el, tag: el.tagName.toLowerCase(), text: squash(el.textContent) }))
       .filter((c) => c.text);
   }

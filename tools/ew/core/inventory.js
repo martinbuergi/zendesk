@@ -46,15 +46,11 @@ export function toCsv(rows) {
 }
 
 export async function bulkMeta(site, run, paths, key, value) {
-  let changed = 0;
-  for (const path of paths) {
-    const page = site.byPath.get(path);
-    if ((page.meta[key] || '') !== value) {
-      const copy = page.clone();
-      copy.setMeta(key, value);
-      await run.write(path, copy.html, { expected: page.fingerprint });
-      changed += 1;
-    }
-  }
-  return changed;
+  const items = paths.map((path) => site.byPath.get(path)).filter((page) => (page.meta[key] || '') !== value).map((page) => {
+    const copy = page.clone();
+    copy.setMeta(key, value);
+    return { path: page.path, html: copy.html, expected: page.fingerprint };
+  });
+  await run.writeAll(items);
+  return items.length;
 }
