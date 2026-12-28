@@ -184,7 +184,7 @@ export async function decide(client, run, decision) {
  * so we compare the pages with the copy taken before the turn.
  */
 export async function recordTurn(client, baseline, { status, sessionId, turnId }, root = '/') {
-    const now = await loadSite(client, { root });
+    const now = await loadSite(client, { root, skip: [] });
   const run = new Run(client, {
     id: newId(), title: 'Assistant chat turn', skill: '', prompt: '', model: '', kind: 'agent', source: 'chat', sessionId, turnId, turnStatus: status, user: client.user, startedAt: new Date().toISOString(), status: 'done', pages: [],
   });
