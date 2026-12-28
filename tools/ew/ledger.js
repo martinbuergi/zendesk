@@ -58,7 +58,7 @@ app({
     const detail = () => open && h('div', { class: 'card' },
       h('div', { class: 'bar', style: 'margin-top:0' }, h('h2', { style: 'margin:0;flex:1' }, open.title),
         open.status === 'done' && !open.decision && button('Approve', busy(async () => { await decide(client, open, 'approved'); await refresh(); toast('Run approved.'); }), 'primary'),
-        /done|partly/.test(open.status) && button('Undo run…', busy(() => undo(ctx, open, refresh)), 'danger')),
+        ['done', 'partly undone'].includes(open.status) && button('Undo run…', busy(() => undo(ctx, open, refresh)), 'danger')),
       h('p', { class: 'dim' }, [open.user, open.skill && `skill ${open.skill}`, open.model, when(open.startedAt)].filter(Boolean).join(' · ')),
       open.prompt && h('p', null, `“${open.prompt}”`),
       open.source === 'chat' && h('p', { class: 'dim small' }, 'Recorded by comparing pages before and after the chat turn. The editor does not share the prompt or model, and changes by people in the same minutes are included.'),
