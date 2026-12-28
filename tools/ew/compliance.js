@@ -10,12 +10,19 @@ app({
   async setup(ctx) {
     const { client, site } = ctx;
     // A link without an authored page may still work (redirect, page from code): ask the site.
-    const known = client.known || new Set();
+    const known = client.known || new Set(); let unread = 0;
     if (!client.demo) {
       const { brokenLinks } = await import('./core/impact.js');
       const { pool } = await import('./core/page.js');
       const all = [...new Set(brokenLinks(site).map((b) => b.to))];
-      await pool(all.slice(0, 300), 8, async (p) => { if (await client.getHtml(p) !== null || (await client.publicGet(p)).status === 200) known.add(p); });
+      await pool(all.slice(0, 300), 8, async (p) => {
+        if (await client.getHtml(p) !== null) { known.add(p); return; }
+        const { status } = await client.publicGet(p);
+        if (status !== 404) known.add(p);
+        if (!status) unread += 1;
+      });
+      all.slice(300).forEach((p) => known.add(p));
+      unread += Math.max(0, all.length - 300);
     }
     const report = runChecks(site, { known: (p) => known.has(p) || known.has(docPath(p)) });
     let history = await loadHistory(client);
@@ -40,6 +47,7 @@ app({
       const list = report.pages.filter((p) => (!rule || p.issues.some((i) => i.rule === rule)) && (!folder || p.folder === folder)).sort((a, b) => a.score - b.score);
       const last = history.at(-2);
       return [
+        unread > 0 && h('p', null, badge('Check', 'warn'), ` ${plural(unread, 'link target')} could not be checked and are not counted as broken.`),
         h('div', { class: 'stats' }, stat(report.score, `score of 100${last ? ` (${report.score - last.score >= 0 ? '+' : ''}${report.score - last.score} since ${last.at.slice(5, 10)})` : ''}`), stat(report.pages.length, 'pages checked'), stat(report.pages.filter((p) => !p.issues.length).length, 'without issues'), stat(report.pages.reduce((n, p) => n + p.issues.length, 0), 'issues')),
         history.length > 1 && h('div', { class: 'card' }, h('h3', null, 'Score over time', client.demo && h('span', { class: 'dim small' }, ' · earlier points are invented')), trend(history.slice(-12).map((x) => ({ label: x.at.slice(5, 10), value: x.score })), 'points')),
         h('div', { class: 'bar' }, h('span', { class: 'push' }), !client.demo && button('Save to trend', busy(async () => { history = await saveReport(client, report); view.update(); toast('Saved.'); })), button('Export', () => download('compliance.json', JSON.stringify(report, null, 2), 'application/json'))),

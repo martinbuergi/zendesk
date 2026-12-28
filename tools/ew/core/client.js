@@ -131,10 +131,17 @@ export class LiveClient {
     await this.call(this.aem('snapshot', `/${name}/*`), json({ paths: paths.map(webPath) }));
   }
 
-  /** Page or file as a visitor gets it, without sign-in. Returns { status, text }. */
+  /**
+   * Page or file as a visitor gets it, without sign-in. Returns { status, text }; status 0 means it could not be read.
+   * The live site allows no requests from other origins, but every branch serves the same published content:
+   * an app running on a branch address asks its own origin.
+   */
   async publicGet(path) {
+    const suffix = `--${this.site}--${this.org}.aem.live`;
+    const own = globalThis.location?.hostname?.endsWith(suffix) ? globalThis.location.origin : `https://main${suffix}`;
     try {
-      const r = await fetch(`https://main--${this.site}--${this.org}.aem.live${path}`);
+      const r = await fetch(`${own}${path}`, { cache: 'no-store', credentials: 'omit', redirect: 'manual' });
+      if (r.type === 'opaqueredirect') return { status: 301, text: '' };
       return { status: r.status, text: r.ok ? await r.text() : '' };
     } catch { return { status: 0, text: '' }; }
   }

@@ -136,7 +136,9 @@ export async function planUndo(client, run) {
     if (fp === entry.beforeFp) step = 'nothing';
     else if (fp !== entry.afterFp) step = 'conflict';
     const later = (await listRunsCached(client)).filter((r) => r.id !== run.id && r.status !== 'undone' && r.startedAt > run.startedAt && r.pages.some((p) => p.path === entry.path));
-    return { ...entry, step, current, later: later.map((r) => r.title) };
+    // A page the run created may have been published since: undo must be able to take it offline.
+    const liveNow = entry.action === 'create' && Boolean((await client.status(entry.path).catch(() => ({}))).live);
+    return { ...entry, step, current, liveNow, later: later.map((r) => r.title) };
   }));
 }
 

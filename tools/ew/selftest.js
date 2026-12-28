@@ -5,14 +5,17 @@ import { startRun, listRuns, planUndo, undoRun, recordTurn } from './core/ledger
 import { applyChange, findReferences } from './core/impact.js';
 import { findPatterns, proposeSchema, convert, toFormHtml } from './core/structure.js';
 import { bulkMeta } from './core/inventory.js';
+import { bundle } from './core/campaign.js';
 import { STORE } from './core/client.js';
 
 const ROOT = '/drafts/ew-suite/selftest';
+const PUB = '/drafts/ew-suite/publishtest';
+const SNAP = 'ew-suite-publishtest';
 const SOURCES = ['/customer/canva', '/customer/babbel', '/customer/docebo', '/customer/koho'];
 
 app({
   title: 'Live self-test',
-  intro: `Writes only to ${ROOT} and ${STORE}. Publishes nothing.`,
+  intro: `Writes only to ${ROOT} and ${STORE}. The publishing test publishes its own pages in ${PUB} and removes them again.`,
   needs: 'store',
   setup(ctx) {
     const { client } = ctx;
@@ -44,6 +47,35 @@ app({
       await check('clean up test pages', async () => { for (const f of await client.list(ROOT)) await client.remove(f.path); must(!(await client.list(ROOT)).length, 'left over'); });
       out.append(h('li', null, h('b', null, 'Finished')));
     });
-    return [h('div', { class: 'bar' }, button('Run', run, 'primary')), out];
+    // Publishing: pages are made up, marked noindex, and nothing outside PUB can be previewed, published or bundled.
+    const publishing = busy(async () => {
+      out.replaceChildren();
+      const only = (path) => { if (!path.startsWith(`${PUB}/`) || path.includes('*')) throw new Error(`refused: ${path} is outside the test folder`); };
+      const c = Object.create(client);
+      ['preview', 'publish', 'unpublish'].forEach((k) => { c[k] = async (path) => { only(path); return client[k](path); }; });
+      c.addToSnapshot = async (name, title, paths) => { paths.forEach(only); if (name !== SNAP || !paths.length) throw new Error('refused: other snapshot'); return client.addToSnapshot(name, title, paths); };
+      const names = ['one', 'two', 'three'].map((n) => `${PUB}/${n}`); const [one, two, three] = names;
+      const doc = (t) => `<body><header></header><main><div><h1>Publishing test</h1><p>${t}</p></div><div><div class="metadata"><div><div>robots</div><div>noindex, nofollow</div></div></div></div></main><footer></footer></body>`;
+      const visitor = async (path, want) => { let g; for (let i = 0; i < 10; i += 1) { g = await client.publicGet(path); if (want === 404 ? g.status === 404 : g.status === 200 && g.text.includes(want)) return `${i + 1}. try`; await new Promise((r) => { setTimeout(r, 2000); }); } throw new Error(`visitor got ${g.status}, expected ${want}`); };
+      const manifest = async () => (await client.snapshots()).find((s) => s.name === SNAP);
+      const campaigns = await client.getJson(`${STORE}/campaigns.json`);
+      const free = !(await manifest()) && !(await client.list(PUB)).length;
+      await check('test folder and snapshot name are free', async () => must(free, 'left over from an earlier run'));
+      if (!free) return;
+      let r; let mine = false;
+      await check('publish', async () => { await Promise.all([one, two].map((x) => client.putHtml(x, doc('Version A')))); await c.publish(one); must((await client.status(one)).live, 'status says not live'); return visitor(one, 'Version A'); });
+      await check('ledger: change and publish a live page', async () => { r = await startRun(client, { title: 'Self-test: publishing', kind: 'tool', skill: 'selftest' }); await r.write(one, doc('Version B')); await r.write(three, doc('Created')); await r.finish(); must(r.data.pages[0].wasLive === true, 'wasLive not recorded'); await c.publish(one); await c.publish(three); await visitor(three, 'Created'); return visitor(one, 'Version B'); });
+      await check('ledger: undo also updates the public site', async () => { const plan = await planUndo(client, r.data); must(plan[1].liveNow === true, 'created page not seen as live'); const res = await undoRun(c, r.data, { republish: true }); must(res.every((x) => /restored|removed/.test(x.result)), JSON.stringify(res)); await visitor(one, 'Version A'); return visitor(three, 404); });
+      await check('unpublish keeps the document', async () => { await c.unpublish(one); must(!(await client.status(one)).live, 'still live'); must(await client.getHtml(one), 'document gone'); return visitor(one, 404); });
+      await check('campaign: bundle into a snapshot', async () => { await bundle(c, { id: SNAP, name: 'Publishing test', snapshot: SNAP, items: [one, two].map((path) => ({ path, status: 'drafted' })) }); const m = await manifest(); must(m, 'snapshot missing'); mine = m.paths.length === 2 && m.paths.every((x) => x === one || x === two); must(mine, `snapshot holds ${m.paths.length} pages: ${m.paths.slice(0, 5)}`); await visitor(two, 404); return '2 pages, not public yet'; });
+      await check('impact: a page waiting in a snapshot is reported', async () => { const site = await loadSite(client, { root: PUB, skip: [] }); must((await findReferences(site, one)).some((x) => x.type === 'snapshot'), 'not reported'); });
+      if (mine) await check('publish the snapshot', async () => { await client.call(client.aem('snapshot', `/${SNAP}?publish=true`), { method: 'POST' }); await visitor(one, 'Version A'); return visitor(two, 'Version A'); });
+      await check('log shows the events', async () => { const l = (await client.log('1h')).filter((e) => names.includes(e.path)); const seen = new Set(l.map((e) => e.event)); must(seen.has('published') && seen.has('unpublished') && seen.has('previewed'), `only ${[...seen]}`); return `${l.length} events`; });
+      await check('clean up: snapshot', async () => { for (const x of (await manifest())?.paths || []) { only(x); await client.call(client.aem('snapshot', `/${SNAP}${x}`), { method: 'DELETE' }, true); } await client.call(client.aem('snapshot', `/${SNAP}`), { method: 'DELETE' }, true); must(!(await manifest()), 'still there'); });
+      await check('clean up: pages', async () => { for (const x of names) { await c.unpublish(x); await client.call(client.aem('preview', x), { method: 'DELETE' }, true); await client.remove(x); } must(!(await client.list(PUB)).length, 'documents left'); for (const x of names) { const s = await client.status(x); must(!s.live && !s.preview, `${x} still there`); await visitor(x, 404); } });
+      await check('clean up: campaign list', async () => { if (campaigns) await client.putJson(`${STORE}/campaigns.json`, campaigns); else await client.remove(`${STORE}/campaigns.json`); });
+      out.append(h('li', null, h('b', null, 'Finished')));
+    });
+    return [h('div', { class: 'bar' }, button('Run', run, 'primary'), button('Run publishing test', publishing)), out];
   },
 });

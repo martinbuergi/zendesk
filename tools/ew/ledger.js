@@ -16,7 +16,7 @@ async function undo(ctx, run, redraw) {
   const { client } = ctx;
   const plan = await planUndo(client, run);
   const force = new Set();
-  const live = plan.filter((p) => p.wasLive && p.step !== 'nothing');
+  const live = plan.filter((p) => (p.wasLive || p.liveNow) && p.step !== 'nothing');
   const publish = h('input', { type: 'checkbox' });
   const compare = async (p) => {
     const { Page } = await import('./core/page.js');
@@ -39,7 +39,7 @@ async function undo(ctx, run, redraw) {
         badge(...STEP[p.step]),
         p.step !== 'nothing' && button('Compare', busy(() => compare(p)), 'plain'),
         p.step === 'conflict' && h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? force.add(p.path) : force.delete(p.path)) }), 'Restore anyway')))),
-      live.length > 0 && h('p', { style: 'margin-top:14px' }, h('label', { class: 'check' }, publish, `Also publish the restored content (${plural(live.length, 'page')} were live before the run)`)),
+      live.length > 0 && h('p', { style: 'margin-top:14px' }, h('label', { class: 'check' }, publish, `Also update the public site: publish restored pages, take created pages offline (${plural(live.length, 'page')})`)),
     ],
     onOk: () => undoRun(client, run, { force: [...force], republish: publish.checked }),
   });
