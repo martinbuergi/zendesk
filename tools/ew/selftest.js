@@ -16,7 +16,7 @@ const SOURCES = ['/customer/canva', '/customer/babbel', '/customer/docebo', '/cu
 
 app({
   title: 'Live self-test',
-  intro: `Writes only to ${ROOT} and ${STORE}. The publishing test publishes its own pages in ${PUB} and removes them again.`,
+  intro: `Writes only to ${ROOT} and ${STORE}. The publishing test publishes its own pages in ${PUB} and removes them again. “Publish test redirect” adds /redirects.json to the site until you press “Remove test redirect”.`,
   needs: 'store',
   setup(ctx) {
     const { client } = ctx;
@@ -100,7 +100,28 @@ app({
       await check('clean up', async () => { for (const x of [from, to, other, sheet]) { await client.unpublish(x); await client.call(client.aem('preview', x), { method: 'DELETE' }, true); } for (const x of [from, to, other]) await c.remove(x); await client.call(client.url('source', sheet), { method: 'DELETE' }, true); must(!(await client.list(MOVE)).length, 'documents left'); for (const x of [from, to, other]) { const s = await client.status(x); must(!s.live && !s.preview, `${x} still online`); } });
       out.append(h('li', null, h('b', null, 'Finished')));
     });
+    // The site's own redirects file, in two steps so that the redirect can be checked from outside in between.
+    // Publishing refuses when a file exists. Removing refuses when the file holds anything but the test entry.
+    const RED = '/redirects.json';
+    const ENTRY = { Source: '/drafts/ew-suite/redirect-test', Destination: '/customer/canva' };
+    const redirectOn = busy(async () => {
+      out.replaceChildren();
+      let free = false;
+      await check('the site has no redirects file', async () => { const j = await client.getJson(RED, { strict: true }); const s = await client.status(RED); must(j === null && !s.live && !s.preview, 'there is one, left alone'); free = true; });
+      if (!free) return;
+      await check('write one test entry', () => client.putJson(RED, { ':type': 'sheet', total: 1, limit: 1, offset: 0, data: [ENTRY] }));
+      await check('publish', async () => { await client.publish(RED); must((await client.status(RED)).live, 'status says not live'); return `${ENTRY.Source} to ${ENTRY.Destination}`; });
+      out.append(h('li', null, h('b', null, 'Finished')));
+    });
+    const redirectOff = busy(async () => {
+      out.replaceChildren();
+      let mine = false;
+      await check('the file holds only the test entry', async () => { const j = await client.getJson(RED, { strict: true }); must(j?.data?.length === 1 && j.data[0].Source === ENTRY.Source && j.data[0].Destination === ENTRY.Destination, 'something else is in it, left alone'); mine = true; });
+      if (!mine) return;
+      await check('remove the file', async () => { await client.unpublish(RED); await client.call(client.aem('preview', RED), { method: 'DELETE' }, true); await client.call(client.url('source', RED), { method: 'DELETE' }, true); const s = await client.status(RED); must(!s.live && !s.preview, 'still online'); must(await client.getJson(RED, { strict: true }) === null, 'document still there'); });
+      out.append(h('li', null, h('b', null, 'Finished')));
+    });
     const kinds = busy(async () => { out.replaceChildren(); await check('log entries', async () => { const { entries = [] } = await (await client.call(`${client.aem('log')}?since=1h`)).json(); const m = new Map(); entries.filter((e) => JSON.stringify(e).includes('/drafts/ew-suite/')).forEach((e) => m.set(`${e.route} ${e.method} ${Object.keys(e).sort()} ${typeof e.paths?.[0]}`, { ...e, user: undefined, ip: undefined })); m.forEach((e) => out.append(h('li', null, JSON.stringify(e)))); const l = (await client.log('1h')).filter((e) => e.path.startsWith('/drafts/ew-suite/')); return `${m.size} kinds, read as: ${Object.entries(Object.groupBy(l, (e) => e.event)).map(([k, v]) => `${v.length} ${k}`).join(', ')}`; }); });
-    return [h('div', { class: 'bar' }, button('Run', run, 'primary'), button('Run publishing test', publishing), button('Run move test', moving), button('Show log entries', kinds)), out];
+    return [h('div', { class: 'bar' }, button('Run', run, 'primary'), button('Run publishing test', publishing), button('Run move test', moving), button('Publish test redirect', redirectOn), button('Remove test redirect', redirectOff), button('Show log entries', kinds)), out];
   },
 });
