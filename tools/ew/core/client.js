@@ -7,6 +7,25 @@ export const STORE = '/.da/ew';
 
 const file = (path) => (/\.[a-z0-9]+$/i.test(path) ? path : `${docPath(path)}.html`);
 
+/**
+ * Log entries → one event per page. Paths come as text or, for snapshots, as { path, status }.
+ * A snapshot publish is logged several times, each time with all its pages: those count once.
+ */
+export function readLog(entries) {
+  const seen = new Map();
+  return entries.flatMap((e) => {
+    const event = { preview: 'previewed', live: e.method === 'DELETE' ? 'unpublished' : 'published' }[e.route];
+    if (!event || e.status >= 400) return [];
+    const list = (e.paths?.length ? e.paths : [e.path]).map((p) => (typeof p === 'string' ? { path: p } : p)).filter((p) => p?.path && !(p.status >= 400));
+    return list.flatMap(({ path }) => {
+      const key = `${e.snapshotId}|${event}|${path}`;
+      if (e.snapshotId && Math.abs(e.timestamp - (seen.get(key) ?? -Infinity)) < 60000) return [];
+      seen.set(key, e.timestamp);
+      return [{ at: new Date(e.timestamp).toISOString(), user: e.user, path: docPath(path), event }];
+    });
+  });
+}
+
 export class LiveClient {
   /** `fetch` must add the sign-in token (daFetch from the DA SDK does). */
   constructor({ org, site, fetch, user, hosts = [] }) {
@@ -109,9 +128,7 @@ export class LiveClient {
   async log(since) {
     const resp = await this.call(`${this.aem('log')}?since=${since || '24h'}`);
     const { entries = [] } = await resp.json();
-    return entries.flatMap((e) => (e.paths || [e.path]).filter(Boolean).map((p) => ({
-      at: new Date(e.timestamp).toISOString(), user: e.user, path: docPath(p), event: { preview: 'previewed', live: e.method === 'DELETE' ? 'unpublished' : 'published' }[e.route],
-    }))).filter((e) => e.event);
+    return readLog(entries);
   }
 
   async snapshots() {
