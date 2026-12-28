@@ -249,7 +249,7 @@ export class DemoClient {
     else this.snaps.push({ name, title, paths: [...paths] });
   }
 
-  async exists(path) { return this.docs.has(docPath(path)); }
+  async exists(path) { return this.docs.has(docPath(path)) || Boolean(this.known?.has(path) || this.known?.has(docPath(path))); }
 
   async robots() { return (await this.publicGet('/robots.txt')).text; }
 
